@@ -5,7 +5,10 @@ on:
     branches: [main, dev]
 
 permissions:
+  actions: read
+  checks: read
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.repository }}-deploy-${{ github.ref }}
@@ -13,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: AtlasReaper311/atlas-infra/.github/workflows/deploy-worker.yml@717a8a2bb31053b638ce570e6576f911284ecf37 # atlas-infra deploy-worker: trim CF secrets + explicit --env=""
+    uses: AtlasReaper311/atlas-infra/.github/workflows/deploy-worker.yml@c129326d68fcec0481eb475c4b101d6a3ffe7eb7 # atlas-infra production publish gate
     with:
       worker_name: deploy-watch
       run_lint: true
