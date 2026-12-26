@@ -149,7 +149,8 @@ async function postOutcome(env, deploy, status, shortSha, commitUrl, meta) {
   const ended       = deploy.latest_stage?.ended_on ? new Date(deploy.latest_stage.ended_on) : null;
   const durationSec = ended ? Math.round((ended - started) / 1000) : null;
 
-  await fetch(env.DISCORD_DEPLOY_WEBHOOK, {
+  if (!env.DISCORD_DEPLOY_WEBHOOK) throw new Error("DISCORD_DEPLOY_WEBHOOK is not set");
+  const response = await fetch(env.DISCORD_DEPLOY_WEBHOOK, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -169,6 +170,9 @@ async function postOutcome(env, deploy, status, shortSha, commitUrl, meta) {
       ],
     }),
   });
+  // Only a delivered alert may be recorded as reported, otherwise a rejected
+  // webhook would lose the alert for good.
+  if (!response.ok) throw new Error(`Discord webhook rejected the alert (${response.status})`);
 }
 
 function corsHeaders(request) {

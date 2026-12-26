@@ -114,3 +114,29 @@ test("unexpected preview evidence is rejected before it can overwrite the latest
     globalThis.fetch = previousFetch;
   }
 });
+
+test("a rejected Discord webhook does not mark the outcome as reported", async () => {
+  const env = createEnv();
+  env.DISCORD_DEPLOY_WEBHOOK = "https://discord.example.invalid/webhook";
+  const failed = { ...deployment("production"), latest_stage: { status: "failure", ended_on: "2099-01-01T00:01:00.000Z" } };
+  const realFetch = globalThis.fetch;
+  let discordStatus = 429;
+  let posts = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith("https://discord.example.invalid")) {
+      posts += 1;
+      return new Response("", { status: discordStatus });
+    }
+    return new Response(JSON.stringify({ success: true, result: [failed] }), { status: 200 });
+  };
+  try {
+    await assert.rejects(() => invokeRun(env), /Discord webhook rejected/);
+    assert.equal(env.DEPLOY_STATE.store.has("deploy-watch:last"), false);
+    discordStatus = 204;
+    const response = await invokeRun(env);
+    assert.equal(response.status, 200);
+    assert.equal(posts, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
