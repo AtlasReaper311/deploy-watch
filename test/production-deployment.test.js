@@ -125,7 +125,7 @@ test("a rejected Discord webhook does not mark the outcome as reported", async (
   globalThis.fetch = async (url) => {
     if (String(url).startsWith("https://discord.example.invalid")) {
       posts += 1;
-      return new Response("", { status: discordStatus });
+      return new Response(discordStatus === 204 ? null : "", { status: discordStatus });
     }
     return new Response(JSON.stringify({ success: true, result: [failed] }), { status: 200 });
   };
