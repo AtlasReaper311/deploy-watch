@@ -12,7 +12,9 @@
  * the free-tier 1,000 write/day ceiling.
  */
 
-import { handleMeta } from "./_meta.js";
+import { authenticate } from "./kit/auth.js";
+import { corsHeaders as kitCorsHeaders } from "./kit/cors.js";
+import { handleMeta } from "./kit/meta.js";
 
 const STATE_KEY  = "deploy-watch:last";   // last Discord-notified outcome signature
 const LATEST_KEY = "deploy-watch:latest"; // latest known production snapshot for /latest endpoint
@@ -61,8 +63,8 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname.endsWith("/run")) {
-      const auth = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-      if (!env.CLOUDFLARE_API_TOKEN || auth !== env.CLOUDFLARE_API_TOKEN) {
+      const auth = await authenticate(request, env.CLOUDFLARE_API_TOKEN);
+      if (!auth.ok) {
         return json(401, { ok: false, error: "missing or wrong Authorization: Bearer token" });
       }
       const result = await checkDeployments(env);
@@ -176,15 +178,14 @@ async function postOutcome(env, deploy, status, shortSha, commitUrl, meta) {
 }
 
 function corsHeaders(request) {
-  const origin  = request.headers.get("Origin");
-  const headers = { Vary: "Origin" };
-  if (origin && ALLOWED_ORIGINS.includes(origin)) {
-    headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
-    headers["Access-Control-Allow-Headers"] = "Accept, Content-Type";
-    headers["Access-Control-Max-Age"] = "86400";
-  }
-  return headers;
+  return kitCorsHeaders(request, {
+    allowedOrigins: ALLOWED_ORIGINS,
+    methods: "GET, OPTIONS",
+    allowHeaders: "Accept, Content-Type",
+    maxAge: 86400,
+    // Unlisted origins get Vary only, exactly as before the kit.
+    onlyWhenAllowed: true,
+  });
 }
 
 function json(status, body, extraHeaders = {}) {
